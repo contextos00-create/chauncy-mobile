@@ -24,6 +24,9 @@
     --warning: oklch(0.80 0.15 75);
     --danger: oklch(0.66 0.21 25);
     --crimson: oklch(0.60 0.23 25);
+    --purple: oklch(0.72 0.16 295);
+    --teal: oklch(0.74 0.14 190);
+    --pink: oklch(0.73 0.17 345);
     --primary-bg: oklch(0.96 0.004 260);
     --primary-fg: oklch(0.15 0.006 260);
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
@@ -42,6 +45,9 @@
     --warning: oklch(0.58 0.16 70);
     --danger: oklch(0.53 0.21 25);
     --crimson: oklch(0.53 0.23 25);
+    --purple: oklch(0.50 0.18 295);
+    --teal: oklch(0.46 0.13 190);
+    --pink: oklch(0.52 0.19 345);
     --primary-bg: oklch(0.18 0.01 260);
     --primary-fg: oklch(0.98 0.003 260);
   }
@@ -152,6 +158,40 @@
   .toast-inline.show { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .hidden { display: none !important; }
   .nav-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .cat-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
+  .cat-strip::-webkit-scrollbar { display: none; }
+  .cat-pill {
+    flex: 0 0 auto; min-height: 32px; padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .cat-pill.active {
+    background: color-mix(in oklch, var(--info) 18%, var(--card));
+    border-color: var(--info); color: var(--fg);
+  }
+  .discover-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (min-width: 640px) { .discover-grid { grid-template-columns: 1fr 1fr; } }
+  .d-card {
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+    padding: 11px 12px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .d-card.accent-purple { border-left: 3px solid var(--purple); }
+  .d-card.accent-teal { border-left: 3px solid var(--teal); }
+  .d-card.accent-pink { border-left: 3px solid var(--pink); }
+  .d-card.accent-warn { border-left: 3px solid var(--warning); }
+  .d-card.accent-ok { border-left: 3px solid var(--success); }
+  .d-card.accent-info { border-left: 3px solid var(--info); }
+  .skel-box {
+    background: color-mix(in oklch, var(--purple) 10%, var(--card));
+    border: 1px solid color-mix(in oklch, var(--purple) 40%, transparent);
+    border-radius: var(--r-md); padding: 12px 14px; margin-bottom: 12px;
+  }
+  .safe-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 8px 11px; border-radius: var(--r-sm); margin-bottom: 10px;
+    background: color-mix(in oklch, var(--success) 10%, var(--bg));
+    border: 1px solid color-mix(in oklch, var(--success) 38%, transparent);
+  }
 </style>
 </head>
 <body>
@@ -180,7 +220,7 @@ const LS_THEME = 'chauncy_mobile_theme_v1';
 const SECRET_RX = /(?:gho_|ghp_|ghs_|github_pat_|sk-ant-|sk-proj-|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{25,})/g;
 
 const M = {
-  view: 'home', // home | repo | accounts
+  view: 'home', // home | discover | recipes | repo | accounts
   accounts: [], // [{ user, token, email, avatarUrl }]
   syncCfg: { syncRepo: 'contextos00-create/chauncy-sync', syncAccount: 'contextos00-create', enabled: true },
   continuity: null,
@@ -194,7 +234,45 @@ const M = {
   repoTab: 'commits',
   openFile: null,
   busy: false,
+  discoverCat: 'ui',
+  discoverQuery: '',
+  discoverLoading: false,
+  discoverItems: [],
+  discoverError: '',
+  skelPrompt: '',
+  skelBusy: false,
+  skelPlan: null,
 };
+
+const DISCOVER_CATS = [
+  { id: 'ui', label: 'UI Kits', q: 'react ui components stars:>5000 archived:false', accent: 'accent-purple' },
+  { id: 'charts', label: 'Charts', q: 'javascript chart visualization stars:>4000 archived:false', accent: 'accent-info' },
+  { id: 'motion', label: 'Animations', q: 'web animation library stars:>3000 archived:false', accent: 'accent-pink' },
+  { id: 'ai', label: 'AI & Chat', q: 'ai agent sdk typescript stars:>3000 archived:false', accent: 'accent-teal' },
+  { id: 'canvas', label: '3D & Canvas', q: 'webgl canvas interactive stars:>3000 archived:false', accent: 'accent-warn' },
+  { id: 'icons', label: 'Icons', q: 'svg icon library stars:>4000 archived:false', accent: 'accent-ok' },
+  { id: 'auth', label: 'Auth & Forms', q: 'typescript auth form validation stars:>3000 archived:false', accent: 'accent-info' },
+  { id: 'tools', label: 'Dev Tools', q: 'developer productivity cli stars:>4000 archived:false', accent: 'accent-purple' },
+];
+
+const MOBILE_RECIPES = [
+  { id: 'mobile', title: 'Make It Great on Phones', accent: 'accent-teal', badge: 'LAYOUT', desc: 'Clean responsive screens, 16px touch-friendly inputs, and zero sideways scrolling.', prompt: 'Make the app fully mobile-friendly (390x844 viewport), prevent iOS input zoom (16px font size), eliminate any horizontal overflow, and verify all primary actions sit comfortably above the fold.' },
+  { id: 'themes', title: 'Add Crisp Dark & Light Mode', accent: 'accent-purple', badge: 'STYLE', desc: 'Instant dark/light theme toggle with high-contrast readable colors everywhere.', prompt: 'Add a clean, persistent Dark and Light mode toggle using semantic CSS variables with accessible contrast across every card, button, and input.' },
+  { id: 'polish', title: 'Upgrade Visual Craft & Clarity', accent: 'accent-pink', badge: 'DESIGN', desc: 'Clear visual hierarchy, plain-English labels, calm spacing, and tactile hover states.', prompt: 'Do a visual polish pass: simplify copy to plain English, improve spacing and typography hierarchy, add helpful empty states, and ensure crisp 150ms button transitions.' },
+  { id: 'search', title: 'Add Instant Search (Ctrl+K)', accent: 'accent-info', badge: 'UX', desc: 'Jump to any page, item, or action in two keystrokes with a fast command search bar.', prompt: 'Add a fast inline keyboard-friendly search / command palette (Ctrl+K) that searches items, actions, and views with arrow-key navigation.' },
+  { id: 'charts', title: 'Add Interactive Live Charts', accent: 'accent-warn', badge: 'DATA', desc: 'Turn raw numbers into clean interactive trend charts and at-a-glance KPI cards.', prompt: 'Add clean interactive charts and summary KPI cards with clear labels, hover tooltips, and responsive resizing.' },
+  { id: 'speed', title: 'Make It Feel Instant', accent: 'accent-ok', badge: 'SPEED', desc: 'Trim heavy bundles, cache smartly, and remove laggy renders so every tap feels snappy.', prompt: 'Optimize runtime speed and initial load: eliminate redundant renders, memoize expensive work, cache API calls cleanly, and verify smooth performance.' },
+  { id: 'bugs', title: 'Find & Fix Edge-Case Bugs', accent: 'accent-info', badge: 'QUALITY', desc: 'Harden error handling, empty states, offline glitches, and form validation.', prompt: 'Audit the codebase for edge-case bugs, unhandled errors, null crashes, and broken states; fix them cleanly and add automated verification checks.' },
+  { id: 'a11y', title: 'Keyboard & Accessibility Pass', accent: 'accent-teal', badge: 'ACCESS', desc: 'Full keyboard support, clear focus rings, accessible labels, and readable contrast.', prompt: 'Perform a full accessibility pass: add aria-labels to icon buttons, ensure visible keyboard focus styles, verify heading hierarchy, and confirm WCAG contrast.' },
+];
+
+const MOBILE_VIBES = [
+  { id: 'surgical', title: 'Surgical Studio', desc: 'Crisp monochrome + razor-sharp borders + high-signal accents.' },
+  { id: 'warm', title: 'Warm Editorial', desc: 'Tactile paper tones, generous whitespace, calm typography.' },
+  { id: 'electric', title: 'Electric Midnight', desc: 'Deep dark slate with glowing OKLCH teal & violet highlights.' },
+  { id: 'friendly', title: 'Playful Concierge', desc: 'Color-coded action tiles, warm plain-English copy, effortless onboarding.' },
+  { id: 'minimal', title: 'Calm Minimalist', desc: 'Zero clutter, quiet surfaces, focus strictly on the active task.' },
+];
 
 function esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -702,8 +780,111 @@ function saveSyncSettingsUi() {
   pullContinuity();
 }
 
-function setView(v) { M.view = v; render(); }
+function setView(v) {
+  M.view = v;
+  render();
+  if (v === 'discover' && !M.discoverItems.length && !M.discoverLoading) loadDiscoverRepos();
+}
 function goHome() { M.view = 'home'; render(); }
+
+async function ghSearchPublic(query, perPage = 10) {
+  const acct = getAccount();
+  const headers = { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  if (acct?.token) headers['Authorization'] = `Bearer ${acct.token}`;
+  const res = await fetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=${perPage}`, { headers });
+  const j = await res.json();
+  if (!res.ok) throw new Error(j?.message || `Search error (${res.status})`);
+  return (j.items || []).map((r) => ({
+    fullName: r.full_name,
+    name: r.name,
+    desc: r.description || 'Open-source project on GitHub.',
+    stars: r.stargazers_count || 0,
+    lang: r.language || '',
+    url: r.html_url,
+    topics: (r.topics || []).slice(0, 3),
+  }));
+}
+
+async function loadDiscoverRepos(catId = M.discoverCat, customQ = '') {
+  M.discoverCat = catId;
+  M.discoverLoading = true;
+  M.discoverError = '';
+  render();
+  try {
+    const cat = DISCOVER_CATS.find((c) => c.id === catId) || DISCOVER_CATS[0];
+    const q = customQ.trim() ? `${customQ.trim()} stars:>200 archived:false` : cat.q;
+    M.discoverItems = await ghSearchPublic(q, 10);
+  } catch (e) {
+    M.discoverError = e.message || 'Search failed';
+    M.discoverItems = [];
+  } finally {
+    M.discoverLoading = false;
+    render();
+  }
+}
+
+function runDiscoverSearch() {
+  const inp = document.getElementById('m-disc-q');
+  M.discoverQuery = inp?.value?.trim() || '';
+  loadDiscoverRepos(M.discoverCat, M.discoverQuery);
+}
+
+async function sendTaskToDesktop(text, repoOverride = '') {
+  const targetRepo = repoOverride || M.activeRepo?.nameWithOwner || M.continuity?.lastActive?.githubRepo || '';
+  const nowIso = new Date().toISOString();
+  const note = {
+    id: `n-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    githubRepo: targetRepo,
+    text: String(text || '').slice(0, 500),
+    status: 'open',
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    device: 'mobile',
+  };
+  const notes = [note, ...(M.continuity?.mobileNotes || [])].slice(0, 40);
+  const ok = await pushContinuity({ mobileNotes: notes }, 'mobile-build-queue');
+  if (ok) toast('Sent to Desktop Chauncy! It will appear in your synced notes.');
+}
+
+function launchPromptInCloudAi(promptText, targetUrl, label) {
+  const targetRepo = M.activeRepo?.nameWithOwner || M.continuity?.lastActive?.githubRepo || '';
+  const full = [
+    targetRepo ? `Repository: ${targetRepo}` : '',
+    M.activeRepo?.branch ? `Branch: ${M.activeRepo.branch}` : '',
+    `Task: ${promptText}`,
+  ].filter(Boolean).join('\n');
+  navigator.clipboard?.writeText(full).catch(() => {});
+  toast(`Copied plan for ${label}! Paste once it opens.`);
+  window.open(targetUrl, '_blank', 'noopener');
+}
+
+async function runMobileSkeletonKey() {
+  const inp = document.getElementById('m-skel-in');
+  const goal = (inp?.value || M.skelPrompt || '').trim();
+  if (!goal) { toast('Tell Chauncy what you want to build first!'); return; }
+  M.skelPrompt = goal;
+  M.skelBusy = true;
+  M.skelPlan = null;
+  render();
+  try {
+    const words = goal.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !['add','make','build','create','want','need','with','the','for','and','into','this','app','project'].includes(w)).slice(0, 3);
+    const searchQ = (words.length ? words.join(' ') : 'web app ui') + ' stars:>1000 archived:false';
+    const picks = await ghSearchPublic(searchQ, 3).catch(() => []);
+    const ar = M.activeRepo;
+    const planText = `Skeleton Key Plan for ${ar ? ar.nameWithOwner : 'project'}: ${goal}` + (picks.length ? ` | Recommended open-source tools: ${picks.map((p) => p.fullName).join(', ')}` : '');
+    M.skelPlan = { goal, picks, planText };
+  } catch (e) {
+    toast('Planner note: ' + e.message);
+  } finally {
+    M.skelBusy = false;
+    render();
+  }
+}
+
+function fmtStars(n) {
+  if (!n) return '0';
+  return n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n);
+}
 
 function continueWhereLeftOff() {
   const la = M.continuity?.lastActive;
@@ -724,11 +905,115 @@ function render() {
     app.innerHTML = renderAccountsView();
     return;
   }
-  if (M.view === 'repo' && M.activeRepo) {
-    app.innerHTML = renderRepoView();
+  const topNav = `
+    <div class="seg" style="margin-bottom:12px;">
+      <button class="${(M.view==='home'||M.view==='repo')?'active':''}" onclick="setView('home')">My Projects</button>
+      <button class="${M.view==='discover'?'active':''}" onclick="setView('discover')">Discover Repos</button>
+      <button class="${M.view==='recipes'?'active':''}" onclick="setView('recipes')">Recipes &amp; Vibes</button>
+    </div>
+  `;
+  if (M.view === 'discover') {
+    app.innerHTML = topNav + renderDiscoverView();
     return;
   }
-  app.innerHTML = renderHomeView();
+  if (M.view === 'recipes') {
+    app.innerHTML = topNav + renderRecipesView();
+    return;
+  }
+  if (M.view === 'repo' && M.activeRepo) {
+    app.innerHTML = topNav + renderRepoView();
+    return;
+  }
+  app.innerHTML = topNav + renderHomeView();
+}
+
+function renderDiscoverView() {
+  const activeCat = DISCOVER_CATS.find((c) => c.id === M.discoverCat) || DISCOVER_CATS[0];
+  const targetName = M.activeRepo?.nameWithOwner || M.continuity?.lastActive?.githubRepo || 'your active project';
+  return `
+    <div class="card">
+      <div class="between" style="margin-bottom:8px;">
+        <div>
+          <div class="card-title">Discover Cool Open-Source Repos</div>
+          <div class="xs muted" style="margin-top:2px;">Find battle-tested UI kits, charts, AI tools &amp; animations — send straight to <b>${esc(targetName)}</b>.</div>
+        </div>
+        <span class="pill info">400M+ Repos</span>
+      </div>
+      <div class="row" style="flex-wrap:nowrap; margin-bottom:10px;">
+        <input type="text" id="m-disc-q" value="${esc(M.discoverQuery)}" placeholder="Search anything (e.g. calendar, pdf, 3d, audio)..." onkeydown="if(event.key==='Enter')runDiscoverSearch()" />
+        <button class="btn primary sm" onclick="runDiscoverSearch()">Search</button>
+      </div>
+      <div class="cat-strip">
+        ${DISCOVER_CATS.map((c) => `<button class="cat-pill ${M.discoverCat===c.id && !M.discoverQuery?'active':''}" onclick="M.discoverQuery=''; loadDiscoverRepos(${jsArg(c.id)}, '')">${esc(c.label)}</button>`).join('')}
+      </div>
+      ${M.discoverLoading ? '<div class="xs muted" style="padding:14px 0;">Searching GitHub live...</div>' : ''}
+      ${M.discoverError ? `<div class="xs" style="color:var(--danger); padding:8px 0;">${esc(M.discoverError)}</div>` : ''}
+      ${!M.discoverLoading && M.discoverItems.length ? `
+        <div class="discover-grid">
+          ${M.discoverItems.map((r) => `
+            <div class="d-card ${activeCat.accent}">
+              <div class="between">
+                <b class="mono" style="font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(r.fullName)}</b>
+                <span class="pill warn">&#9733; ${fmtStars(r.stars)}</span>
+              </div>
+              <div class="xs muted" style="line-height:1.4;">${esc(r.desc.slice(0, 130))}</div>
+              <div class="row" style="gap:5px; margin-top:auto; padding-top:4px;">
+                ${r.lang ? `<span class="pill">${esc(r.lang)}</span>` : ''}
+                <button class="btn sm ok" onclick="sendTaskToDesktop(${jsArg('Incorporate ' + r.fullName + ' (' + r.url + ') into this project: ' + r.desc.slice(0, 120))})">+ Send to Desktop</button>
+                <button class="btn sm info" onclick="launchPromptInCloudAi(${jsArg('Integrate ' + r.fullName + ' (' + r.url + ') cleanly into this project.'), 'https://claude.ai/code', 'Claude Web'})">Claude &#8599;</button>
+                <a class="btn sm ghost" href="${esc(r.url)}" target="_blank" rel="noopener">View &#8599;</a>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderRecipesView() {
+  const targetName = M.activeRepo?.nameWithOwner || M.continuity?.lastActive?.githubRepo || 'your active project';
+  return `
+    <div class="card">
+      <div class="between" style="margin-bottom:8px;">
+        <div>
+          <div class="card-title">1-Tap Guided Upgrade Recipes</div>
+          <div class="xs muted" style="margin-top:2px;">Plain-English upgrades for <b>${esc(targetName)}</b> — queue for Desktop Chauncy or launch free in Claude/Codex Web.</div>
+        </div>
+      </div>
+      <div class="discover-grid">
+        ${MOBILE_RECIPES.map((r) => `
+          <div class="d-card ${r.accent}">
+            <div class="between">
+              <b style="font-size:13.5px;">${esc(r.title)}</b>
+              <span class="pill">${esc(r.badge)}</span>
+            </div>
+            <div class="xs muted">${esc(r.desc)}</div>
+            <div class="row" style="gap:6px; margin-top:auto; padding-top:4px;">
+              <button class="btn sm primary" onclick="sendTaskToDesktop(${jsArg(r.title + ': ' + r.prompt)})">Queue on Desktop</button>
+              <button class="btn sm info" onclick="launchPromptInCloudAi(${jsArg(r.prompt)}, 'https://claude.ai/code', 'Claude Web')">Claude &#8599;</button>
+              <button class="btn sm" onclick="launchPromptInCloudAi(${jsArg(r.prompt)}, 'https://chatgpt.com/codex', 'Codex Web')">Codex &#8599;</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px;">Style Direction Studio (5 Vibes)</div>
+      <div class="discover-grid">
+        ${MOBILE_VIBES.map((v) => `
+          <div class="d-card accent-purple">
+            <b style="font-size:13.5px;">${esc(v.title)}</b>
+            <div class="xs muted">${esc(v.desc)}</div>
+            <div class="row" style="gap:6px; margin-top:4px;">
+              <button class="btn sm ok" onclick="sendTaskToDesktop(${jsArg('Apply the "' + v.title + '" visual direction: ' + v.desc)})">Send Vibe to Desktop</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
 }
 
 function renderAccountsView() {
@@ -944,21 +1229,55 @@ function renderRepoView() {
         <button class="btn sm" onclick="goHome()">&larr; All Repos</button>
         <span class="pill ok">GH @${esc(ar.account)}</span>
       </div>
+      <div class="safe-strip">
+        <div class="row" style="gap:6px;">
+          <span class="pill ok">SAFE CLOUD MODE</span>
+          <span class="xs">Editing safely in GitHub &mdash; 0 bytes stored on phone</span>
+        </div>
+        <span class="xs mono muted">@${esc(ar.account)}</span>
+      </div>
       <div style="font-size:19px; font-weight:800; margin-bottom:4px;">${esc(d.meta.name)}</div>
       <div class="xs mono muted" style="margin-bottom:10px;">${esc(ar.nameWithOwner)}${ar.subpath ? '/' + esc(ar.subpath) : ''}</div>
       <div class="row" style="margin-bottom:10px;">
         <select style="flex:1;" onchange="openRepo(${jsArg(ar.nameWithOwner)}, ${jsArg(ar.account)}, this.value, ${jsArg(ar.subpath)})">
-          ${d.branches.map((b) => `<option value="${esc(b.name)}" ${b.name===ar.branch?'selected':''}>${esc(b.name)}</option>`).join('')}
+          ${d.branches.map((b) => `<option value="${esc(b.name)}" ${b.name===ar.branch?'selected':''}>Version: ${esc(b.name)}</option>`).join('')}
         </select>
-        <button class="btn sm ${isStrict?'warn':'ok'}" onclick="toggleStayInRepoPolicy(${jsArg(ar.nameWithOwner)}, ${jsArg(isStrict?'ephemeral':'strict_zero_disk')})">${isStrict ? 'Stay in Repo Only (Locked)' : 'Desktop: Ephemeral'}</button>
+        <button class="btn sm ${isStrict?'warn':'ok'}" onclick="toggleStayInRepoPolicy(${jsArg(ar.nameWithOwner)}, ${jsArg(isStrict?'ephemeral':'strict_zero_disk')})">${isStrict ? 'Cloud-Only (Locked)' : 'Auto-Clean Mode'}</button>
       </div>
       <div class="row" style="gap:6px;">
         <button class="btn sm primary" onclick="copyAiHandoff('https://claude.ai/code', 'Claude Code Web')">Claude Web ($0) &#8599;</button>
         <button class="btn sm primary" onclick="copyAiHandoff('https://chatgpt.com/codex', 'Codex Web')">Codex Web ($0) &#8599;</button>
-        <a class="btn sm info" href="https://github.dev/${esc(ar.nameWithOwner)}/tree/${encBranch}${esc(subUrl)}" target="_blank" rel="noopener">github.dev &#8599;</a>
-        <a class="btn sm" href="https://github.com/codespaces/new?repo=${encodeURIComponent(ar.nameWithOwner)}&ref=${encBranch}" target="_blank" rel="noopener">Codespace (Free) &#8599;</a>
+        <a class="btn sm info" href="https://github.dev/${esc(ar.nameWithOwner)}/tree/${encBranch}${esc(subUrl)}" target="_blank" rel="noopener">Visual Editor &#8599;</a>
+        <a class="btn sm" href="https://github.com/codespaces/new?repo=${encodeURIComponent(ar.nameWithOwner)}&ref=${encBranch}" target="_blank" rel="noopener">Cloud Sandbox &#8599;</a>
         <a class="btn sm" href="https://pr.new/github.com/${esc(ar.nameWithOwner)}/tree/${encBranch}${esc(subUrl)}" target="_blank" rel="noopener">StackBlitz &#8599;</a>
       </div>
+    </div>
+
+    <!-- SKELETON KEY QUICK-PLANNER ON MOBILE -->
+    <div class="skel-box">
+      <div class="between" style="margin-bottom:6px;">
+        <span class="card-title" style="color:var(--purple);">&#10022; Skeleton Key Quick-Planner</span>
+        <span class="xs muted">Finds open-source tools &amp; syncs plan</span>
+      </div>
+      <div class="row" style="flex-wrap:nowrap;">
+        <input type="text" id="m-skel-in" value="${esc(M.skelPrompt)}" placeholder="What do you want to build in ${esc(d.meta.name)}?" onkeydown="if(event.key==='Enter')runMobileSkeletonKey()" />
+        <button class="btn primary sm" onclick="runMobileSkeletonKey()" ${M.skelBusy?'disabled':''}>${M.skelBusy ? 'Planning...' : 'Plan ✦'}</button>
+      </div>
+      ${M.skelPlan ? `
+        <div class="col" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border); gap:8px;">
+          <div class="xs"><b>Ready-to-Build Blueprint:</b> ${esc(M.skelPlan.goal)}</div>
+          ${M.skelPlan.picks.length ? `
+            <div class="row" style="gap:5px;">
+              ${M.skelPlan.picks.map((p) => `<a class="pill info" style="text-decoration:none;" href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.fullName)} &#9733;${fmtStars(p.stars)}</a>`).join('')}
+            </div>
+          ` : ''}
+          <div class="row" style="gap:6px;">
+            <button class="btn sm ok" onclick="sendTaskToDesktop(${jsArg(M.skelPlan.planText)}, ${jsArg(ar.nameWithOwner)})">Send Plan to Desktop</button>
+            <button class="btn sm info" onclick="launchPromptInCloudAi(${jsArg(M.skelPlan.planText)}, 'https://claude.ai/code', 'Claude Web')">Build in Claude &#8599;</button>
+            <button class="btn sm" onclick="launchPromptInCloudAi(${jsArg(M.skelPlan.planText)}, 'https://chatgpt.com/codex', 'Codex Web')">Build in Codex &#8599;</button>
+          </div>
+        </div>
+      ` : ''}
     </div>
 
     <div class="card">
@@ -985,8 +1304,8 @@ function renderRepoView() {
           </div>
           <textarea id="m-file-editor" class="mono" rows="12" ${M.openFile.truncated?'readonly':''}>${esc(M.openFile.content)}</textarea>
           ${!M.openFile.truncated ? `
-            <input type="text" id="m-file-msg" value="Update ${esc(M.openFile.path)}" placeholder="Commit message..." />
-            <button class="btn primary" id="btn-m-commit" onclick="commitFileDirectPr()">Commit Branch &amp; Open PR</button>
+            <input type="text" id="m-file-msg" value="Update ${esc(M.openFile.path)}" placeholder="What did you change?" />
+            <button class="btn primary" id="btn-m-commit" onclick="commitFileDirectPr()">Save as Safe Proposal (PR)</button>
           ` : ''}
         </div>
       ` : ''}
@@ -994,10 +1313,10 @@ function renderRepoView() {
 
     <div class="card">
       <div class="seg" style="margin-bottom:10px;">
-        <button class="${M.repoTab==='commits'?'active':''}" onclick="M.repoTab='commits'; render();">Commits (${d.commits.length})</button>
-        <button class="${M.repoTab==='prs'?'active':''}" onclick="M.repoTab='prs'; render();">PRs (${d.prs.length})</button>
-        <button class="${M.repoTab==='issues'?'active':''}" onclick="M.repoTab='issues'; render();">Issues (${d.issues.length})</button>
-        <button class="${M.repoTab==='ci'?'active':''}" onclick="M.repoTab='ci'; render();">CI (${d.runs.length})</button>
+        <button class="${M.repoTab==='commits'?'active':''}" onclick="M.repoTab='commits'; render();">History (${d.commits.length})</button>
+        <button class="${M.repoTab==='prs'?'active':''}" onclick="M.repoTab='prs'; render();">Proposals (${d.prs.length})</button>
+        <button class="${M.repoTab==='issues'?'active':''}" onclick="M.repoTab='issues'; render();">Tasks (${d.issues.length})</button>
+        <button class="${M.repoTab==='ci'?'active':''}" onclick="M.repoTab='ci'; render();">Checks (${d.runs.length})</button>
       </div>
       ${tabHtml}
     </div>

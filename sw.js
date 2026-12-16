@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chauncy-mobile-v1';
+const CACHE_NAME = 'chauncy-mobile-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png', './logo-dark.png', './logo-light.png'];
 
 self.addEventListener('install', (e) => {
