@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0c10" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Chauncy" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" href="./chauncy.ico" />
+<link rel="apple-touch-icon" href="./icon-180.png" />
+<title>Chauncy Mobile — Standalone GitHub Control Plane</title>
+<style>
+  :root {
+    --bg: oklch(0.145 0.006 260);
+    --card: oklch(0.185 0.007 260);
+    --surface: oklch(0.22 0.008 260);
+    --border: oklch(0.29 0.008 260);
+    --fg: oklch(0.955 0.004 260);
+    --muted: oklch(0.68 0.01 260);
+    --info: oklch(0.73 0.14 235);
+    --success: oklch(0.74 0.16 155);
+    --warning: oklch(0.80 0.15 75);
+    --danger: oklch(0.66 0.21 25);
+    --crimson: oklch(0.60 0.23 25);
+    --primary-bg: oklch(0.96 0.004 260);
+    --primary-fg: oklch(0.15 0.006 260);
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+    --r-sm: 6px; --r-md: 10px; --r-lg: 14px;
+  }
+  :root[data-theme="light"] {
+    --bg: oklch(0.975 0.003 260);
+    --card: oklch(1 0 0);
+    --surface: oklch(0.945 0.005 260);
+    --border: oklch(0.875 0.008 260);
+    --fg: oklch(0.18 0.01 260);
+    --muted: oklch(0.47 0.012 260);
+    --info: oklch(0.50 0.16 245);
+    --success: oklch(0.48 0.15 155);
+    --warning: oklch(0.58 0.16 70);
+    --danger: oklch(0.53 0.21 25);
+    --crimson: oklch(0.53 0.23 25);
+    --primary-bg: oklch(0.18 0.01 260);
+    --primary-fg: oklch(0.98 0.003 260);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--fg);
+    font-family: var(--sans); font-size: 14px; line-height: 1.45;
+    min-height: 100dvh; overflow-x: hidden;
+  }
+  .shell {
+    max-width: 960px; margin: 0 auto;
+    padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(76px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 0 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand img { height: 28px; width: auto; display: block; }
+  .logo-light { display: none !important; }
+  :root[data-theme="light"] .logo-dark { display: none !important; }
+  :root[data-theme="light"] .logo-light { display: block !important; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .xs { font-size: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md);
+    padding: 12px 14px; margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; font-family: var(--mono);
+    background: var(--surface); color: var(--fg); border: 1px solid var(--border);
+  }
+  .pill.ok { color: var(--success); border-color: color-mix(in oklch, var(--success) 45%, transparent); }
+  .pill.info { color: var(--info); border-color: color-mix(in oklch, var(--info) 45%, transparent); }
+  .pill.warn { color: var(--warning); border-color: color-mix(in oklch, var(--warning) 45%, transparent); }
+  .pill.err { color: var(--danger); border-color: color-mix(in oklch, var(--danger) 45%, transparent); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 36px; padding: 6px 12px; border-radius: var(--r-sm);
+    border: 1px solid var(--border); background: var(--surface); color: var(--fg);
+    font-family: var(--sans); font-size: 13px; font-weight: 600; cursor: pointer;
+    text-decoration: none; white-space: nowrap;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: var(--primary-bg); color: var(--primary-fg); border-color: transparent; }
+  .btn.info { border-color: color-mix(in oklch, var(--info) 55%, transparent); color: var(--info); }
+  .btn.ok { border-color: color-mix(in oklch, var(--success) 55%, transparent); color: var(--success); }
+  .btn.danger { border-color: color-mix(in oklch, var(--danger) 55%, transparent); color: var(--danger); }
+  .btn.sm { min-height: 30px; padding: 4px 9px; font-size: 12px; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  input[type="text"], input[type="password"], select, textarea {
+    width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--border);
+    border-radius: var(--r-sm); padding: 9px 10px; font-family: var(--sans);
+    font-size: 16px; /* Prevents iOS Safari zoom on focus */
+    outline: none;
+  }
+  textarea.mono, input.mono { font-family: var(--mono); font-size: 14px; }
+  input:focus, select:focus, textarea:focus { border-color: var(--info); }
+  .seg {
+    display: flex; gap: 4px; padding: 3px; border-radius: var(--r-md);
+    background: var(--surface); border: 1px solid var(--border);
+  }
+  .seg button {
+    flex: 1; min-height: 32px; border: none; border-radius: var(--r-sm);
+    background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .seg button.active { background: var(--card); color: var(--fg); }
+  .repo-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 12px; border: 1px solid var(--border); border-radius: var(--r-sm);
+    background: var(--bg); cursor: pointer; margin-bottom: 8px;
+  }
+  .repo-item:active { border-color: var(--info); }
+  .file-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 6px;
+  }
+  .file-btn {
+    display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 9px;
+    border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--bg);
+    color: var(--fg); font-family: var(--mono); font-size: 12px; text-align: left;
+    cursor: pointer; overflow: hidden;
+  }
+  .file-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .list-row:last-child { border-bottom: none; }
+  .banner {
+    padding: 10px 12px; border-radius: var(--r-md); margin-bottom: 12px;
+    background: color-mix(in oklch, var(--info) 12%, var(--card));
+    border: 1px solid color-mix(in oklch, var(--info) 45%, transparent);
+  }
+  .toast-inline {
+    padding: 8px 12px; border-radius: var(--r-sm); margin-bottom: 10px;
+    background: var(--surface); border-left: 3px solid var(--info); font-size: 12.5px;
+    display: none;
+  }
+  .toast-inline.show { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .hidden { display: none !important; }
+  .nav-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand" onclick="goHome()" style="cursor:pointer;">
+      <img src="./logo-dark.png" alt="Chauncy" class="logo-dark" />
+      <img src="./logo-light.png" alt="Chauncy" class="logo-light" />
+      <span class="pill info">MOBILE</span>
+    </div>
+    <div class="row" style="gap:6px;">
+      <button class="btn sm ok" id="btn-sync-top" onclick="syncNow()" title="Two-way GitHub continuity sync">&#8635; Sync</button>
+      <button class="btn sm" onclick="toggleTheme()" id="btn-theme" title="Toggle Light/Dark mode">&#9788;</button>
+      <button class="btn sm" onclick="setView('accounts')" id="btn-accts">Accounts</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast-inline"><span id="toast-msg"></span><button class="btn sm ghost" onclick="hideToast()">&times;</button></div>
+  <div id="app"></div>
+</div>
+
+<script>
+const LS_ACCTS = 'chauncy_mobile_accounts_v1';
+const LS_SYNC = 'chauncy_mobile_sync_cfg_v1';
+const LS_THEME = 'chauncy_mobile_theme_v1';
+const SECRET_RX = /(?:gho_|ghp_|ghs_|github_pat_|sk-ant-|sk-proj-|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{25,})/g;
+
+const M = {
+  view: 'home', // home | repo | accounts
+  accounts: [], // [{ user, token, email, avatarUrl }]
+  syncCfg: { syncRepo: 'contextos00-create/chauncy-sync', syncAccount: 'contextos00-create', enabled: true },
+  continuity: null,
+  continuitySha: '',
+  lastSyncedAt: '',
+  repos: [],
+  acctFilter: 'all',
+  search: '',
+  activeRepo: null, // { nameWithOwner, account, branch, subpath }
+  repoData: null,
+  repoTab: 'commits',
+  openFile: null,
+  busy: false,
+};
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function jsArg(v) { return esc(JSON.stringify(v)); }
+
+function sanitize(obj) {
+  if (typeof obj === 'string') return obj.replace(SECRET_RX, '[REDACTED]');
+  if (Array.isArray(obj)) return obj.map(sanitize);
+  if (obj && typeof obj === 'object') {
+    const o = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (/token|secret|password|apikey/i.test(k)) continue;
+      o[k] = sanitize(v);
+    }
+    return o;
+  }
+  return obj;
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  const t = document.getElementById('toast-msg');
+  if (!el || !t) return;
+  t.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window.__tTimer);
+  window.__tTimer = setTimeout(() => el.classList.remove('show'), 4500);
+}
+function hideToast() { document.getElementById('toast')?.classList.remove('show'); }
+
+function applyTheme(t) {
+  const next = t === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem(LS_THEME, next);
+  const b = document.getElementById('btn-theme');
+  if (b) b.textContent = next === 'light' ? '☾' : '☀';
+}
+function toggleTheme() {
+  applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+}
+
+function loadLocalStore() {
+  try { M.accounts = JSON.parse(localStorage.getItem(LS_ACCTS) || '[]'); } catch { M.accounts = []; }
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_SYNC) || 'null');
+    if (s && s.syncRepo) M.syncCfg = { ...M.syncCfg, ...s };
+  } catch {}
+  applyTheme(localStorage.getItem(LS_THEME) || 'dark');
+}
+function saveAccounts() { localStorage.setItem(LS_ACCTS, JSON.stringify(M.accounts)); }
+function saveSyncCfg() { localStorage.setItem(LS_SYNC, JSON.stringify(M.syncCfg)); }
+
+function getAccount(user = '') {
+  if (!M.accounts.length) return null;
+  if (user) {
+    const hit = M.accounts.find((a) => a.user.toLowerCase() === user.toLowerCase());
+    if (hit) return hit;
+  }
+  return M.accounts[0];
+}
+
+async function ghApi(accountUser, path, opts = {}) {
+  const acct = getAccount(accountUser);
+  if (!acct?.token) throw new Error('No GitHub account connected. Tap Accounts to connect.');
+  const res = await fetch(`https://api.github.com${path}`, {
+    method: opts.method || 'GET',
+    headers: {
+      'Accept': 'application/vnd.github+json',
+      'Authorization': `Bearer ${acct.token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : {}; } catch { json = { raw: text }; }
+  if (!res.ok) {
+    const err = new Error(json?.message || `GitHub API ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return json;
+}
+
+function b64EncodeUtf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function b64DecodeUtf8(b64) {
+  const bin = atob((b64 || '').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+// ============================================================
+// TWO-WAY CONTINUITY SYNC WITH DESKTOP CHAUNCY VIA PRIVATE GITHUB REPO
+// ============================================================
+function mergeContinuity(local = {}, remote = {}) {
+  const ts = (x) => (x ? new Date(x).getTime() || 0 : 0);
+  const l = local || {}, r = remote || {};
+  const lastActive = (!l.lastActive) ? r.lastActive : (!r.lastActive ? l.lastActive : (ts(r.lastActive.updatedAt) > ts(l.lastActive.updatedAt) ? r.lastActive : l.lastActive));
+  const drafts = { ...(r.drafts || {}) };
+  for (const [k, v] of Object.entries(l.drafts || {})) {
+    if (!drafts[k] || ts(v?.updatedAt) >= ts(drafts[k]?.updatedAt)) drafts[k] = v;
+  }
+  const nMap = new Map();
+  for (const n of [...(r.mobileNotes || []), ...(l.mobileNotes || [])]) {
+    if (!n?.id) continue;
+    const prev = nMap.get(n.id);
+    if (!prev) nMap.set(n.id, n);
+    else nMap.set(n.id, (n.status === 'done' && prev.status !== 'done') ? n : (ts(n.updatedAt || n.createdAt) >= ts(prev.updatedAt || prev.createdAt) ? n : prev));
+  }
+  const aMap = new Map();
+  for (const a of [...(r.recentActivity || []), ...(l.recentActivity || [])]) {
+    if (!a?.id) continue;
+    const prev = aMap.get(a.id);
+    if (!prev || ts(a.at) >= ts(prev.at)) aMap.set(a.id, a);
+  }
+  const cloudPolicies = { ...(r.cloudPolicies || {}), ...(l.cloudPolicies || {}) };
+  const rNewer = ts(r.updatedAt) > ts(l.updatedAt);
+  return {
+    schemaVersion: 1,
+    updatedAt: rNewer ? r.updatedAt : (l.updatedAt || new Date().toISOString()),
+    updatedBy: rNewer ? (r.updatedBy || 'desktop') : (l.updatedBy || 'mobile'),
+    deviceLabel: rNewer ? (r.deviceLabel || 'Desktop PC') : 'Mobile PWA',
+    lastActive,
+    drafts,
+    mobileNotes: [...nMap.values()].sort((a, b) => ts(b.createdAt) - ts(a.createdAt)).slice(0, 40),
+    cloudPolicies,
+    projects: (r.projects && r.projects.length) ? r.projects : (l.projects || []),
+    recentActivity: [...aMap.values()].sort((a, b) => ts(b.at) - ts(a.at)).slice(0, 30),
+    openEscalations: r.openEscalations || l.openEscalations || [],
+  };
+}
+
+async function pullContinuity(silent = false) {
+  if (!M.syncCfg.enabled || !M.accounts.length) return null;
+  const acct = getAccount(M.syncCfg.syncAccount);
+  if (!acct) return null;
+  try {
+    const j = await ghApi(acct.user, `/repos/${M.syncCfg.syncRepo}/contents/continuity.json`);
+    M.continuitySha = j.sha || '';
+    const remote = JSON.parse(b64DecodeUtf8(j.content || ''));
+    M.continuity = M.continuity ? mergeContinuity(M.continuity, remote) : remote;
+    M.lastSyncedAt = new Date().toISOString();
+    if (!silent) render();
+    return M.continuity;
+  } catch (e) {
+    if (e.status === 404) {
+      M.continuitySha = '';
+      if (!M.continuity) M.continuity = { schemaVersion: 1, updatedAt: '', updatedBy: 'mobile', lastActive: null, drafts: {}, mobileNotes: [], cloudPolicies: {}, projects: [], recentActivity: [], openEscalations: [] };
+      return M.continuity;
+    }
+    if (!silent) toast('Sync read warning: ' + e.message);
+    return null;
+  }
+}
+
+async function pushContinuity(patch = {}, reason = 'mobile-update') {
+  if (!M.syncCfg.enabled || !M.accounts.length) return false;
+  const acct = getAccount(M.syncCfg.syncAccount);
+  if (!acct) return false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let remote = null;
+    let sha = '';
+    try {
+      const j = await ghApi(acct.user, `/repos/${M.syncCfg.syncRepo}/contents/continuity.json`);
+      sha = j.sha || '';
+      remote = JSON.parse(b64DecodeUtf8(j.content || ''));
+    } catch (e) {
+      if (e.status !== 404) { toast('Sync failed: ' + e.message); return false; }
+    }
+    const nowIso = new Date().toISOString();
+    const localNext = {
+      ...(M.continuity || {}),
+      ...patch,
+      updatedAt: nowIso,
+      updatedBy: 'mobile',
+      deviceLabel: 'Mobile PWA',
+      ...(patch.lastActive ? { lastActive: { ...patch.lastActive, updatedAt: nowIso, device: 'mobile' } } : {}),
+    };
+    const merged = remote ? mergeContinuity(localNext, remote) : localNext;
+    merged.updatedAt = nowIso;
+    merged.updatedBy = 'mobile';
+    merged.deviceLabel = 'Mobile PWA';
+    if (patch.lastActive) merged.lastActive = localNext.lastActive;
+    const clean = sanitize(merged);
+    try {
+      const put = await ghApi(acct.user, `/repos/${M.syncCfg.syncRepo}/contents/continuity.json`, {
+        method: 'PUT',
+        body: {
+          message: `sync(mobile): ${reason}`,
+          content: b64EncodeUtf8(JSON.stringify(clean, null, 2)),
+          ...(sha ? { sha } : {}),
+        },
+      });
+      M.continuity = clean;
+      M.continuitySha = put.content?.sha || sha;
+      M.lastSyncedAt = nowIso;
+      render();
+      return true;
+    } catch (e) {
+      if (e.status === 409) continue;
+      toast('Sync write failed: ' + e.message);
+      return false;
+    }
+  }
+  return false;
+}
+
+async function syncNow() {
+  const btn = document.getElementById('btn-sync-top');
+  if (btn) { btn.disabled = true; btn.textContent = 'Syncing...'; }
+  try {
+    await Promise.all([pullContinuity(true), loadAllRepos(true)]);
+    toast('Synced repos & Desktop continuity state!');
+    render();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '↻ Sync'; }
+  }
+}
+
+// ============================================================
+// SIMULTANEOUS MULTI-ACCOUNT GITHUB REPO LOADER (DIRECT API)
+// ============================================================
+async function loadAllRepos(silent = false) {
+  if (!M.accounts.length) { M.repos = []; return; }
+  const lists = await Promise.all(M.accounts.map(async (acct) => {
+    try {
+      const arr = await ghApi(acct.user, '/user/repos?per_page=100&sort=pushed');
+      return (arr || []).map((r) => ({
+        account: acct.user,
+        name: r.name,
+        nameWithOwner: r.full_name,
+        owner: r.owner?.login || acct.user,
+        description: r.description || '',
+        isPrivate: !!r.private,
+        defaultBranch: r.default_branch || 'main',
+        pushedAt: r.pushed_at || r.updated_at || '',
+        language: r.language || '',
+        url: r.html_url,
+      }));
+    } catch { return []; }
+  }));
+  const seen = new Set();
+  const merged = [];
+  for (const list of lists) {
+    for (const r of list) {
+      const k = r.nameWithOwner.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      merged.push(r);
+    }
+  }
+  merged.sort((a, b) => new Date(b.pushedAt || 0) - new Date(a.pushedAt || 0));
+  M.repos = merged;
+  if (!silent) render();
+}
+
+async function openRepo(nameWithOwner, account = '', branch = '', subpath = '') {
+  M.view = 'repo';
+  M.openFile = null;
+  const owner = nameWithOwner.split('/')[0];
+  const acct = getAccount(account || owner);
+  if (!acct) { setView('accounts'); toast('Connect a GitHub account first.'); return; }
+  M.activeRepo = { nameWithOwner, account: acct.user, branch, subpath };
+  M.repoData = null;
+  render();
+  try {
+    const meta = await ghApi(acct.user, `/repos/${nameWithOwner}`);
+    const activeBranch = branch || meta.default_branch || 'main';
+    const refQ = encodeURIComponent(activeBranch);
+    const encSub = subpath ? subpath.split('/').map(encodeURIComponent).join('/') : '';
+    const cPath = encSub ? `/repos/${nameWithOwner}/contents/${encSub}?ref=${refQ}` : `/repos/${nameWithOwner}/contents?ref=${refQ}`;
+    const [branches, contents, commits, prs, issues, runs] = await Promise.all([
+      ghApi(acct.user, `/repos/${nameWithOwner}/branches?per_page=40`).catch(() => []),
+      ghApi(acct.user, cPath).catch(() => []),
+      ghApi(acct.user, `/repos/${nameWithOwner}/commits?per_page=10&sha=${refQ}${subpath ? `&path=${encodeURIComponent(subpath)}` : ''}`).catch(() => []),
+      ghApi(acct.user, `/repos/${nameWithOwner}/pulls?state=open&per_page=15`).catch(() => []),
+      ghApi(acct.user, `/repos/${nameWithOwner}/issues?state=open&per_page=15`).catch(() => []),
+      ghApi(acct.user, `/repos/${nameWithOwner}/actions/runs?per_page=6`).catch(() => ({ workflow_runs: [] })),
+    ]);
+    M.activeRepo = { nameWithOwner, account: acct.user, branch: activeBranch, subpath };
+    M.repoData = {
+      meta,
+      activeBranch,
+      subpath,
+      branches: Array.isArray(branches) ? branches : [],
+      entries: (Array.isArray(contents) ? contents : []).sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : (a.type === 'dir' ? -1 : 1))),
+      commits: Array.isArray(commits) ? commits : [],
+      prs: Array.isArray(prs) ? prs : [],
+      issues: (Array.isArray(issues) ? issues : []).filter((x) => !x.pull_request),
+      runs: runs?.workflow_runs || [],
+    };
+    render();
+    // Auto-sync our active mobile position back to Desktop!
+    pushContinuity({
+      lastActive: {
+        kind: 'cloud',
+        repoName: meta.name || nameWithOwner.split('/').pop(),
+        githubRepo: nameWithOwner,
+        githubAccount: acct.user,
+        branch: activeBranch,
+        subpath: subpath || '',
+        openFile: '',
+      },
+    }, `open:${nameWithOwner}`);
+  } catch (e) {
+    toast('Could not load repo: ' + e.message);
+    M.repoData = { error: e.message };
+    render();
+  }
+}
+
+async function openFile(filePath) {
+  const ar = M.activeRepo;
+  if (!ar) return;
+  toast(`Reading ${filePath}...`);
+  try {
+    const enc = filePath.split('/').map(encodeURIComponent).join('/');
+    const j = await ghApi(ar.account, `/repos/${ar.nameWithOwner}/contents/${enc}?ref=${encodeURIComponent(ar.branch)}`);
+    if ((j.size || 0) > 200 * 1024) {
+      M.openFile = { path: j.path, sha: j.sha, truncated: true, content: `File is ${Math.round(j.size/1024)} KB (preview limit 200 KB). Open in github.dev.` };
+    } else {
+      M.openFile = { path: j.path, sha: j.sha, truncated: false, content: b64DecodeUtf8(j.content || '') };
+    }
+    render();
+  } catch (e) {
+    toast('Read error: ' + e.message);
+  }
+}
+
+async function commitFileDirectPr() {
+  const ar = M.activeRepo;
+  const f = M.openFile;
+  if (!ar || !f || f.truncated) return;
+  const content = document.getElementById('m-file-editor')?.value ?? '';
+  const msg = document.getElementById('m-file-msg')?.value?.trim() || `Update ${f.path}`;
+  const btn = document.getElementById('btn-m-commit');
+  if (btn) { btn.disabled = true; btn.textContent = 'Committing PR...'; }
+  try {
+    const ref = await ghApi(ar.account, `/repos/${ar.nameWithOwner}/git/ref/heads/${encodeURIComponent(ar.branch)}`);
+    const newBranch = `chauncy/mobile-${Date.now().toString(36)}`;
+    await ghApi(ar.account, `/repos/${ar.nameWithOwner}/git/refs`, {
+      method: 'POST', body: { ref: `refs/heads/${newBranch}`, sha: ref.object.sha },
+    });
+    const enc = f.path.split('/').map(encodeURIComponent).join('/');
+    const put = await ghApi(ar.account, `/repos/${ar.nameWithOwner}/contents/${enc}`, {
+      method: 'PUT',
+      body: { message: msg, content: b64EncodeUtf8(content), branch: newBranch, sha: f.sha },
+    });
+    const pr = await ghApi(ar.account, `/repos/${ar.nameWithOwner}/pulls`, {
+      method: 'POST',
+      body: {
+        title: msg.slice(0, 120),
+        head: newBranch,
+        base: ar.branch,
+        body: `Committed directly from **Chauncy Mobile (Standalone $0 PWA)** under \`@${ar.account}\`.\n\n- File: \`${f.path}\`\n- Commit: \`${(put.commit?.sha || '').slice(0, 7)}\``,
+      },
+    });
+    toast(`PR #${pr.number} opened! Syncing with Desktop...`);
+    const act = [{
+      id: `mob-pr-${Date.now().toString(36)}`,
+      repoName: ar.nameWithOwner.split('/').pop(),
+      githubRepo: ar.nameWithOwner,
+      summary: `Mobile PR #${pr.number}: ${msg}`,
+      status: 'done',
+      prUrl: pr.html_url || '',
+      device: 'mobile',
+      at: new Date().toISOString(),
+    }, ...(M.continuity?.recentActivity || [])].slice(0, 30);
+    await pushContinuity({ recentActivity: act }, `mobile-pr:${pr.number}`);
+    if (pr.html_url) window.open(pr.html_url, '_blank', 'noopener');
+    await openRepo(ar.nameWithOwner, ar.account, ar.branch, ar.subpath);
+  } catch (e) {
+    toast('PR failed: ' + e.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Commit Branch & Open PR'; }
+  }
+}
+
+async function mergePrMobile(prNum) {
+  const ar = M.activeRepo;
+  if (!ar) return;
+  try {
+    await ghApi(ar.account, `/repos/${ar.nameWithOwner}/pulls/${prNum}/merge`, { method: 'PUT', body: { merge_method: 'squash' } });
+    toast(`Merged PR #${prNum}!`);
+    await openRepo(ar.nameWithOwner, ar.account, ar.branch, ar.subpath);
+  } catch (e) {
+    toast('Merge failed: ' + e.message);
+  }
+}
+
+async function createIssueMobile() {
+  const ar = M.activeRepo;
+  if (!ar) return;
+  const titleEl = document.getElementById('m-iss-title');
+  const bodyEl = document.getElementById('m-iss-body');
+  const title = titleEl?.value?.trim() || '';
+  if (!title) { toast('Enter an issue title first.'); return; }
+  try {
+    const iss = await ghApi(ar.account, `/repos/${ar.nameWithOwner}/issues`, {
+      method: 'POST', body: { title, body: bodyEl?.value || '' },
+    });
+    toast(`Created Issue #${iss.number}!`);
+    if (titleEl) titleEl.value = '';
+    if (bodyEl) bodyEl.value = '';
+    await openRepo(ar.nameWithOwner, ar.account, ar.branch, ar.subpath);
+  } catch (e) {
+    toast('Issue failed: ' + e.message);
+  }
+}
+
+async function toggleStayInRepoPolicy(nameWithOwner, nextMode) {
+  const pol = { ...(M.continuity?.cloudPolicies || {}), [nameWithOwner.toLowerCase()]: nextMode };
+  await pushContinuity({ cloudPolicies: pol }, `policy:${nameWithOwner}`);
+  toast(nextMode === 'strict_zero_disk' ? 'Locked: Stay in GitHub Repo Only (never go local)' : 'Mode 1 Ephemeral Sandbox enabled');
+}
+
+async function addMobileNote() {
+  const inp = document.getElementById('m-note-in');
+  const text = inp?.value?.trim() || '';
+  if (!text) return;
+  const nowIso = new Date().toISOString();
+  const note = {
+    id: `n-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    githubRepo: M.activeRepo?.nameWithOwner || M.continuity?.lastActive?.githubRepo || '',
+    text: text.slice(0, 500),
+    status: 'open',
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    device: 'mobile',
+  };
+  const notes = [note, ...(M.continuity?.mobileNotes || [])].slice(0, 40);
+  if (inp) inp.value = '';
+  const ok = await pushContinuity({ mobileNotes: notes }, 'mobile-note');
+  if (ok) toast('Synced handoff note to Desktop!');
+}
+
+async function toggleMobileNote(id, status) {
+  const nowIso = new Date().toISOString();
+  const notes = (M.continuity?.mobileNotes || []).map((n) => n.id === id ? { ...n, status, updatedAt: nowIso } : n);
+  await pushContinuity({ mobileNotes: notes }, 'note-toggle');
+}
+
+function copyAiHandoff(targetUrl, label) {
+  const ar = M.activeRepo;
+  const prompt = [
+    `Repository: ${ar.nameWithOwner} (branch: ${ar.branch}${ar.subpath ? `, subfolder: ${ar.subpath}/` : ''})`,
+    `Account: @${ar.account}`,
+    M.openFile ? `Focused file: ${M.openFile.path}` : '',
+    `Task: `,
+  ].filter(Boolean).join('\n');
+  navigator.clipboard?.writeText(prompt).catch(() => {});
+  toast(`Copied repo context for ${label}! Opening...`);
+  window.open(targetUrl, '_blank', 'noopener');
+}
+
+async function addAccountToken() {
+  const tokEl = document.getElementById('inp-gh-tok');
+  const token = tokEl?.value?.trim() || '';
+  if (!token) { toast('Paste a GitHub Personal Access Token first.'); return; }
+  const btn = document.getElementById('btn-add-acct');
+  if (btn) { btn.disabled = true; btn.textContent = 'Verifying...'; }
+  try {
+    const res = await fetch('https://api.github.com/user', {
+      headers: { 'Accept': 'application/vnd.github+json', 'Authorization': `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error('Token rejected by GitHub (' + res.status + ')');
+    const u = await res.json();
+    const acct = { user: u.login, token, email: u.email || `${u.id}+${u.login}@users.noreply.github.com`, avatarUrl: u.avatar_url || '' };
+    M.accounts = [...M.accounts.filter((a) => a.user.toLowerCase() !== acct.user.toLowerCase()), acct];
+    saveAccounts();
+    if (tokEl) tokEl.value = '';
+    toast(`Connected @${acct.user}! Syncing repos & continuity...`);
+    await Promise.all([pullContinuity(true), loadAllRepos(true)]);
+    M.view = 'home';
+    render();
+  } catch (e) {
+    toast(e.message || 'Sign-in failed');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Verify & Connect Account'; }
+  }
+}
+
+function removeAccount(user) {
+  M.accounts = M.accounts.filter((a) => a.user.toLowerCase() !== user.toLowerCase());
+  saveAccounts();
+  loadAllRepos(true).then(() => render());
+  toast(`Removed @${user} from this phone.`);
+}
+
+function saveSyncSettingsUi() {
+  const repo = document.getElementById('inp-sync-repo')?.value?.trim() || 'contextos00-create/chauncy-sync';
+  const acct = document.getElementById('inp-sync-acct')?.value?.trim() || 'contextos00-create';
+  const enabled = !!document.getElementById('inp-sync-en')?.checked;
+  M.syncCfg = { syncRepo: repo, syncAccount: acct, enabled };
+  saveSyncCfg();
+  toast('Saved continuity sync settings!');
+  pullContinuity();
+}
+
+function setView(v) { M.view = v; render(); }
+function goHome() { M.view = 'home'; render(); }
+
+function continueWhereLeftOff() {
+  const la = M.continuity?.lastActive;
+  if (!la || !la.githubRepo) { toast('No GitHub repo recorded in last session yet.'); return; }
+  openRepo(la.githubRepo, la.githubAccount || '', la.branch || '', la.subpath || '');
+}
+
+// ============================================================
+// RENDERERS (100% INLINE, ZERO POPUPS)
+// ============================================================
+function render() {
+  const app = document.getElementById('app');
+  if (!app) return;
+  const ab = document.getElementById('btn-accts');
+  if (ab) ab.textContent = M.accounts.length ? `@${M.accounts.length} GH` : 'Sign In';
+
+  if (!M.accounts.length || M.view === 'accounts') {
+    app.innerHTML = renderAccountsView();
+    return;
+  }
+  if (M.view === 'repo' && M.activeRepo) {
+    app.innerHTML = renderRepoView();
+    return;
+  }
+  app.innerHTML = renderHomeView();
+}
+
+function renderAccountsView() {
+  return `
+    <div class="card">
+      <div class="between" style="margin-bottom:10px;">
+        <div>
+          <div class="card-title">Standalone Mobile Accounts ($0 · Direct GitHub API)</div>
+          <div class="xs muted" style="margin-top:3px;">Connect 2+ GitHub accounts simultaneously. Tokens stay strictly inside this phone's local storage — works 100% when your PC is OFF.</div>
+        </div>
+        ${M.accounts.length ? `<button class="btn sm" onclick="goHome()">&larr; Back</button>` : ''}
+      </div>
+
+      ${M.accounts.length ? M.accounts.map((a) => `
+        <div class="list-row">
+          <div class="row">
+            <span class="pill ok">ACTIVE</span>
+            <b class="mono">@${esc(a.user)}</b>
+          </div>
+          <button class="btn sm danger" onclick="removeAccount(${jsArg(a.user)})">Remove</button>
+        </div>
+      `).join('') : '<div class="xs muted" style="margin-bottom:10px;">No GitHub accounts connected on this phone yet.</div>'}
+
+      <div class="col" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+        <div class="xs"><b>Add GitHub Account (Personal or Work)</b></div>
+        <div class="xs muted">
+          1. Tap <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Chauncy%20Mobile" target="_blank" rel="noopener" style="color:var(--info);">Create GitHub Token (repo + workflow) &#8599;</a> while signed into the account you want to add.<br/>
+          2. Paste the token below (repeat for your 2nd account — both stay active at once!).
+        </div>
+        <input type="password" id="inp-gh-tok" class="mono" placeholder="ghp_... or github_pat_..." autocomplete="off" />
+        <button class="btn primary" id="btn-add-acct" onclick="addAccountToken()">Verify &amp; Connect Account</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px;">Two-Way Desktop &harr; Mobile Continuity Sync</div>
+      <div class="col">
+        <label class="xs muted">Private Sync Repository (shared with Desktop Chauncy)</label>
+        <input type="text" id="inp-sync-repo" class="mono" value="${esc(M.syncCfg.syncRepo)}" />
+        <label class="xs muted">Sync Account</label>
+        <input type="text" id="inp-sync-acct" class="mono" value="${esc(M.syncCfg.syncAccount)}" />
+        <label class="row xs"><input type="checkbox" id="inp-sync-en" ${M.syncCfg.enabled?'checked':''} style="width:auto;" /> Auto-sync continuity every 45s &amp; on repo switch</label>
+        <button class="btn info" onclick="saveSyncSettingsUi()">Save Sync Settings &amp; Pull Now</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderHomeView() {
+  const c = M.continuity;
+  const la = c?.lastActive;
+  const notes = (c?.mobileNotes || []).slice(0, 6);
+  const acts = (c?.recentActivity || []).slice(0, 5);
+  const filtered = M.repos.filter((r) => {
+    if (M.acctFilter !== 'all' && r.account.toLowerCase() !== M.acctFilter.toLowerCase()) return false;
+    if (!M.search) return true;
+    const q = M.search.toLowerCase();
+    return r.name.toLowerCase().includes(q) || r.nameWithOwner.toLowerCase().includes(q) || r.account.toLowerCase().includes(q);
+  });
+
+  return `
+    <!-- CONTINUE WHERE YOU LEFT OFF (DESKTOP <-> MOBILE SYNC) -->
+    ${la ? `
+      <div class="banner">
+        <div class="between" style="margin-bottom:6px;">
+          <div class="row">
+            <span class="pill info">CONTINUE WHERE YOU LEFT OFF</span>
+            <span class="xs muted">from ${esc((la.device || c.updatedBy || 'desktop').toUpperCase())}</span>
+          </div>
+          <span class="xs mono muted">${M.lastSyncedAt ? 'Synced ' + new Date(M.lastSyncedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : ''}</span>
+        </div>
+        <div class="between">
+          <div>
+            <b class="mono">${esc(la.githubRepo || la.repoName || '')}</b>
+            <div class="xs mono muted">${esc(la.branch || 'main')}${la.subpath ? ' / ' + esc(la.subpath) + '/' : ''} &middot; @${esc(la.githubAccount || '')}</div>
+          </div>
+          ${la.githubRepo ? `<button class="btn sm primary" onclick="continueWhereLeftOff()">Jump Back In &rarr;</button>` : '<span class="pill">Local-only</span>'}
+        </div>
+      </div>
+    ` : ''}
+
+    <!-- CROSS-DEVICE HANDOFF NOTES -->
+    <div class="card">
+      <div class="between" style="margin-bottom:8px;">
+        <span class="card-title">Cross-Device Notes (${notes.filter((n)=>n.status!=='done').length} Open)</span>
+        <span class="xs muted">Auto-syncs with Desktop</span>
+      </div>
+      <div class="row" style="flex-wrap:nowrap; margin-bottom:8px;">
+        <input type="text" id="m-note-in" placeholder="Drop a task or idea for Desktop / Mobile..." />
+        <button class="btn primary sm" onclick="addMobileNote()">Add</button>
+      </div>
+      ${notes.length ? notes.map((n) => `
+        <div class="list-row">
+          <div class="row" style="flex:1; min-width:0;">
+            <span class="pill ${n.status==='done'?'ok':'info'}">${esc((n.device||'sync').toUpperCase())}</span>
+            <span class="xs" style="${n.status==='done'?'text-decoration:line-through; opacity:0.6;':''}">${esc(n.text)}</span>
+          </div>
+          <button class="btn sm ghost" onclick="toggleMobileNote(${jsArg(n.id)}, ${jsArg(n.status==='done'?'open':'done')})">${n.status==='done'?'Undo':'Done'}</button>
+        </div>
+      `).join('') : '<div class="xs muted">Notes added here sync straight to your Desktop Chauncy app.</div>'}
+    </div>
+
+    <!-- ALL REPOS ACROSS CONNECTED GITHUB ACCOUNTS -->
+    <div class="card">
+      <div class="between" style="margin-bottom:8px;">
+        <span class="card-title">GitHub Repositories (${filtered.length})</span>
+        <span class="xs mono muted">${M.accounts.map((a) => '@' + a.user).join(' + ')}</span>
+      </div>
+      <div class="seg" style="margin-bottom:8px;">
+        <button class="${M.acctFilter==='all'?'active':''}" onclick="M.acctFilter='all'; render();">All (${M.repos.length})</button>
+        ${M.accounts.map((a) => {
+          const cnt = M.repos.filter((r) => r.account.toLowerCase() === a.user.toLowerCase()).length;
+          return `<button class="${M.acctFilter.toLowerCase()===a.user.toLowerCase()?'active':''}" onclick="M.acctFilter=${jsArg(a.user)}; render();">@${esc(a.user)} (${cnt})</button>`;
+        }).join('')}
+      </div>
+      <input type="text" value="${esc(M.search)}" oninput="M.search=this.value; render();" placeholder="Search repos (WorkingRepo, Obsolete, Vellum)..." style="margin-bottom:10px;" />
+      ${filtered.length ? filtered.map((r) => {
+        const pol = M.continuity?.cloudPolicies?.[r.nameWithOwner.toLowerCase()] || 'ephemeral';
+        return `
+          <div class="repo-item" onclick="openRepo(${jsArg(r.nameWithOwner)}, ${jsArg(r.account)})">
+            <div style="min-width:0; flex:1;">
+              <div class="row" style="gap:6px;">
+                <b style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(r.name)}</b>
+                ${r.isPrivate ? '<span class="pill">PRIV</span>' : ''}
+                ${pol === 'strict_zero_disk' ? '<span class="pill warn">STAY IN REPO</span>' : ''}
+              </div>
+              <div class="xs mono muted" style="margin-top:2px;">@${esc(r.account)} &middot; ${esc(r.defaultBranch)} &middot; ${r.pushedAt ? new Date(r.pushedAt).toLocaleDateString() : ''}</div>
+            </div>
+            <span class="muted">&rsaquo;</span>
+          </div>
+        `;
+      }).join('') : '<div class="xs muted">No matching repos. Tap Sync above to refresh.</div>'}
+    </div>
+
+    ${acts.length ? `
+      <div class="card">
+        <div class="card-title" style="margin-bottom:6px;">Recent Desktop &amp; Mobile Activity</div>
+        ${acts.map((a) => `
+          <div class="list-row">
+            <div style="min-width:0; flex:1;">
+              <div class="row" style="gap:5px;">
+                <span class="pill ${a.device==='mobile'?'info':'ok'}">${esc((a.device||'pc').toUpperCase())}</span>
+                <b class="xs">${esc(a.repoName || a.githubRepo)}</b>
+              </div>
+              <div class="xs muted" style="margin-top:2px;">${esc(a.summary)}</div>
+            </div>
+            ${a.prUrl ? `<a class="btn sm ok" href="${esc(a.prUrl)}" target="_blank" rel="noopener">PR &#8599;</a>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderRepoView() {
+  const ar = M.activeRepo;
+  const d = M.repoData;
+  if (!d) return `<div class="card"><div class="xs muted">Loading ${esc(ar.nameWithOwner)} directly from GitHub...</div></div>`;
+  if (d.error) return `<div class="card"><div class="xs" style="color:var(--danger);">${esc(d.error)}</div><button class="btn sm" style="margin-top:8px;" onclick="goHome()">&larr; Back</button></div>`;
+
+  const pol = M.continuity?.cloudPolicies?.[ar.nameWithOwner.toLowerCase()] || 'ephemeral';
+  const isStrict = pol === 'strict_zero_disk';
+  const parts = (ar.subpath || '').split('/').filter(Boolean);
+  const encBranch = encodeURIComponent(ar.branch);
+  const subUrl = ar.subpath ? '/' + ar.subpath : '';
+
+  const tabHtml = M.repoTab === 'prs'
+    ? (!d.prs.length ? '<div class="xs muted">No open PRs.</div>' : d.prs.map((p) => `
+        <div class="list-row">
+          <div style="min-width:0; flex:1;">
+            <a href="${esc(p.html_url)}" target="_blank" rel="noopener" style="color:var(--info); font-weight:600; text-decoration:none;">#${p.number} ${esc(p.title)}</a>
+            <div class="xs mono muted">${esc(p.head?.ref || '')}</div>
+          </div>
+          <button class="btn sm ok" onclick="mergePrMobile(${p.number})">Squash Merge</button>
+        </div>
+      `).join(''))
+    : M.repoTab === 'issues'
+    ? `
+      <div class="col" style="margin-bottom:10px;">
+        <input type="text" id="m-iss-title" placeholder="New GitHub Issue / Cloud Task..." />
+        <textarea id="m-iss-body" rows="2" placeholder="Optional details..."></textarea>
+        <button class="btn primary sm" onclick="createIssueMobile()">Create Issue on GitHub</button>
+      </div>
+      ${!d.issues.length ? '<div class="xs muted">No open issues.</div>' : d.issues.map((i) => `
+        <div class="list-row">
+          <a href="${esc(i.html_url)}" target="_blank" rel="noopener" style="color:var(--info); text-decoration:none; font-weight:600;">#${i.number} ${esc(i.title)}</a>
+          <span class="xs mono muted">@${esc(i.user?.login || '')}</span>
+        </div>
+      `).join('')}
+    `
+    : M.repoTab === 'ci'
+    ? (!d.runs.length ? '<div class="xs muted">No GitHub Actions runs.</div>' : d.runs.map((r) => `
+        <div class="list-row">
+          <div class="row">
+            <span class="pill ${/success/i.test(r.conclusion)?'ok':(/fail/i.test(r.conclusion)?'err':'warn')}">${esc(r.conclusion || r.status)}</span>
+            <a href="${esc(r.html_url)}" target="_blank" rel="noopener" style="color:var(--fg); text-decoration:none; font-size:12.5px;">${esc(r.name)}</a>
+          </div>
+          <span class="xs mono muted">${esc(r.head_branch)}</span>
+        </div>
+      `).join(''))
+    : (!d.commits.length ? '<div class="xs muted">No recent commits.</div>' : d.commits.map((c) => `
+        <div class="list-row">
+          <div style="min-width:0; flex:1;">
+            <span class="pill">${esc((c.sha||'').slice(0,7))}</span>
+            <a href="${esc(c.html_url)}" target="_blank" rel="noopener" style="color:var(--fg); text-decoration:none; margin-left:6px; font-size:12.5px;">${esc((c.commit?.message||'').split(/\r?\n/)[0].slice(0,95))}</a>
+          </div>
+        </div>
+      `).join(''));
+
+  return `
+    <div class="card">
+      <div class="between" style="margin-bottom:8px;">
+        <button class="btn sm" onclick="goHome()">&larr; All Repos</button>
+        <span class="pill ok">GH @${esc(ar.account)}</span>
+      </div>
+      <div style="font-size:19px; font-weight:800; margin-bottom:4px;">${esc(d.meta.name)}</div>
+      <div class="xs mono muted" style="margin-bottom:10px;">${esc(ar.nameWithOwner)}${ar.subpath ? '/' + esc(ar.subpath) : ''}</div>
+      <div class="row" style="margin-bottom:10px;">
+        <select style="flex:1;" onchange="openRepo(${jsArg(ar.nameWithOwner)}, ${jsArg(ar.account)}, this.value, ${jsArg(ar.subpath)})">
+          ${d.branches.map((b) => `<option value="${esc(b.name)}" ${b.name===ar.branch?'selected':''}>${esc(b.name)}</option>`).join('')}
+        </select>
+        <button class="btn sm ${isStrict?'warn':'ok'}" onclick="toggleStayInRepoPolicy(${jsArg(ar.nameWithOwner)}, ${jsArg(isStrict?'ephemeral':'strict_zero_disk')})">${isStrict ? 'Stay in Repo Only (Locked)' : 'Desktop: Ephemeral'}</button>
+      </div>
+      <div class="row" style="gap:6px;">
+        <button class="btn sm primary" onclick="copyAiHandoff('https://claude.ai/code', 'Claude Code Web')">Claude Web ($0) &#8599;</button>
+        <button class="btn sm primary" onclick="copyAiHandoff('https://chatgpt.com/codex', 'Codex Web')">Codex Web ($0) &#8599;</button>
+        <a class="btn sm info" href="https://github.dev/${esc(ar.nameWithOwner)}/tree/${encBranch}${esc(subUrl)}" target="_blank" rel="noopener">github.dev &#8599;</a>
+        <a class="btn sm" href="https://github.com/codespaces/new?repo=${encodeURIComponent(ar.nameWithOwner)}&ref=${encBranch}" target="_blank" rel="noopener">Codespace (Free) &#8599;</a>
+        <a class="btn sm" href="https://pr.new/github.com/${esc(ar.nameWithOwner)}/tree/${encBranch}${esc(subUrl)}" target="_blank" rel="noopener">StackBlitz &#8599;</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:8px; gap:4px;">
+        <span class="card-title">Files:</span>
+        <button class="btn sm ghost mono" onclick="openRepo(${jsArg(ar.nameWithOwner)}, ${jsArg(ar.account)}, ${jsArg(ar.branch)}, '')">root</button>
+        ${parts.map((seg, i) => {
+          const p = parts.slice(0, i + 1).join('/');
+          return `<span class="muted">/</span><button class="btn sm ghost mono" onclick="openRepo(${jsArg(ar.nameWithOwner)}, ${jsArg(ar.account)}, ${jsArg(ar.branch)}, ${jsArg(p)})">${esc(seg)}</button>`;
+        }).join('')}
+      </div>
+      <div class="file-grid">
+        ${d.entries.map((e) => e.type === 'dir'
+          ? `<button class="file-btn" onclick="openRepo(${jsArg(ar.nameWithOwner)}, ${jsArg(ar.account)}, ${jsArg(ar.branch)}, ${jsArg(e.path)})"><span>&#128193; ${esc(e.name)}/</span></button>`
+          : `<button class="file-btn" onclick="openFile(${jsArg(e.path)})"><span>&#128196; ${esc(e.name)}</span></button>`
+        ).join('')}
+      </div>
+
+      ${M.openFile ? `
+        <div class="col" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+          <div class="between">
+            <b class="mono xs">${esc(M.openFile.path)}</b>
+            <button class="btn sm ghost" onclick="M.openFile=null; render();">Close</button>
+          </div>
+          <textarea id="m-file-editor" class="mono" rows="12" ${M.openFile.truncated?'readonly':''}>${esc(M.openFile.content)}</textarea>
+          ${!M.openFile.truncated ? `
+            <input type="text" id="m-file-msg" value="Update ${esc(M.openFile.path)}" placeholder="Commit message..." />
+            <button class="btn primary" id="btn-m-commit" onclick="commitFileDirectPr()">Commit Branch &amp; Open PR</button>
+          ` : ''}
+        </div>
+      ` : ''}
+    </div>
+
+    <div class="card">
+      <div class="seg" style="margin-bottom:10px;">
+        <button class="${M.repoTab==='commits'?'active':''}" onclick="M.repoTab='commits'; render();">Commits (${d.commits.length})</button>
+        <button class="${M.repoTab==='prs'?'active':''}" onclick="M.repoTab='prs'; render();">PRs (${d.prs.length})</button>
+        <button class="${M.repoTab==='issues'?'active':''}" onclick="M.repoTab='issues'; render();">Issues (${d.issues.length})</button>
+        <button class="${M.repoTab==='ci'?'active':''}" onclick="M.repoTab='ci'; render();">CI (${d.runs.length})</button>
+      </div>
+      ${tabHtml}
+    </div>
+  `;
+}
+
+// Boot
+loadLocalStore();
+render();
+if (M.accounts.length) {
+  Promise.all([pullContinuity(true), loadAllRepos(true)]).then(() => render());
+}
+setInterval(() => { if (M.accounts.length && document.visibilityState === 'visible') pullContinuity(true).then(() => render()); }, 45000);
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
