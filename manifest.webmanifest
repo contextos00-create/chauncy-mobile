@@ -1,12 +1,12 @@
 {
-  "name": "Chauncy Mobile — Autonomous GitHub Control Plane",
+  "name": "Chauncy Mobile",
   "short_name": "Chauncy",
-  "description": "Standalone $0 GitHub-native mobile workspace with automatic two-way Desktop continuity sync across multiple GitHub accounts.",
+  "description": "Hybrid desktop companion and standalone GitHub mobile control plane with two-way continuity sync.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0c10",
-  "theme_color": "#0b0c10",
+  "background_color": "#0f0f10",
+  "theme_color": "#0f0f10",
   "orientation": "portrait-primary",
   "icons": [
     { "src": "./icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
